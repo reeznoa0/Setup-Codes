@@ -23,6 +23,8 @@ PROTOCOL_ZWAVE: Final = "zwave"
 CONF_SCAN_MATTER: Final = "scan_matter"
 CONF_SCAN_HOMEKIT: Final = "scan_homekit"
 CONF_SCAN_ZWAVE: Final = "scan_zwave"
+CONF_SHOW_IN_SIDEBAR: Final = "show_in_sidebar"
+DEFAULT_SHOW_IN_SIDEBAR: Final = True
 
 ENABLED_PROTOCOLS: Final = (PROTOCOL_MATTER, PROTOCOL_HOMEKIT, PROTOCOL_ZWAVE)
 
