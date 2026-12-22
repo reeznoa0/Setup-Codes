@@ -9,7 +9,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import (
+    CONF_SHOW_IN_SIDEBAR,
+    DEFAULT_SHOW_IN_SIDEBAR,
+    DOMAIN,
+)
 from .manager import SetupCodesManager
 from .panel import async_register_panel, async_register_static, async_unregister_panel
 from .store import SetupCodesStore
@@ -33,12 +37,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: SetupCodesConfigEntry) -
     manager = SetupCodesManager(hass, store)
     hass.data[DOMAIN] = manager
 
-    await async_register_panel(hass)
+    show_in_sidebar = entry.options.get(CONF_SHOW_IN_SIDEBAR, DEFAULT_SHOW_IN_SIDEBAR)
+    await async_register_panel(hass, show_in_sidebar=show_in_sidebar)
     await manager.async_setup()
+
+    def _remove_data() -> None:
+        hass.data.pop(DOMAIN, None)
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     entry.async_on_unload(manager.async_unload)
-    entry.async_on_unload(lambda: hass.data.pop(DOMAIN, None))
+    entry.async_on_unload(_remove_data)
     entry.async_on_unload(lambda: async_unregister_panel(hass))
     _LOGGER.debug("Setup Codes is set up")
     return True
@@ -47,7 +55,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SetupCodesConfigEntry) -
 async def _async_update_listener(
     hass: HomeAssistant, entry: SetupCodesConfigEntry
 ) -> None:
-    """Re-scan when protocol options change."""
+    """Re-scan and update panel visibility when options change."""
+    show_in_sidebar = entry.options.get(CONF_SHOW_IN_SIDEBAR, DEFAULT_SHOW_IN_SIDEBAR)
+    await async_register_panel(hass, show_in_sidebar=show_in_sidebar)
     manager = hass.data.get(DOMAIN)
     if manager is not None:
         await manager.async_sync()
