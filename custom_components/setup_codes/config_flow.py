@@ -18,18 +18,27 @@ from .const import (
     CONF_SCAN_HOMEKIT,
     CONF_SCAN_MATTER,
     CONF_SCAN_ZWAVE,
+    CONF_SHOW_IN_SIDEBAR,
+    DEFAULT_SHOW_IN_SIDEBAR,
     DOMAIN,
     SCAN_OPTION_DEFAULTS,
 )
 
 
 def _scan_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
-    values = {**SCAN_OPTION_DEFAULTS, **(defaults or {})}
+    values = {
+        **SCAN_OPTION_DEFAULTS,
+        CONF_SHOW_IN_SIDEBAR: DEFAULT_SHOW_IN_SIDEBAR,
+        **(defaults or {}),
+    }
     return vol.Schema(
         {
             vol.Required(CONF_SCAN_MATTER, default=values[CONF_SCAN_MATTER]): bool,
             vol.Required(CONF_SCAN_HOMEKIT, default=values[CONF_SCAN_HOMEKIT]): bool,
             vol.Required(CONF_SCAN_ZWAVE, default=values[CONF_SCAN_ZWAVE]): bool,
+            vol.Required(
+                CONF_SHOW_IN_SIDEBAR, default=values[CONF_SHOW_IN_SIDEBAR]
+            ): bool,
         }
     )
 
@@ -39,6 +48,9 @@ def _scan_options(user_input: dict[str, Any]) -> dict[str, bool]:
         CONF_SCAN_MATTER: bool(user_input[CONF_SCAN_MATTER]),
         CONF_SCAN_HOMEKIT: bool(user_input[CONF_SCAN_HOMEKIT]),
         CONF_SCAN_ZWAVE: bool(user_input[CONF_SCAN_ZWAVE]),
+        CONF_SHOW_IN_SIDEBAR: bool(
+            user_input.get(CONF_SHOW_IN_SIDEBAR, DEFAULT_SHOW_IN_SIDEBAR)
+        ),
     }
 
 
