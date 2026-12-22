@@ -54,16 +54,18 @@ async def async_register_static(hass: HomeAssistant) -> None:
     _STATIC_REGISTERED = True
 
 
-async def async_register_panel(hass: HomeAssistant) -> None:
-    """Add the sidebar item."""
+async def async_register_panel(
+    hass: HomeAssistant, *, show_in_sidebar: bool = True
+) -> None:
+    """Register the Setup Codes panel, optionally showing it in the sidebar."""
     version = await hass.async_add_executor_job(static_asset_version)
     if PANEL_URL_PATH in hass.data.get("frontend_panels", {}):
         frontend.async_remove_panel(hass, PANEL_URL_PATH)
     frontend.async_register_built_in_panel(
         hass,
         component_name="custom",
-        sidebar_title=PANEL_TITLE,
-        sidebar_icon=PANEL_ICON,
+        sidebar_title=PANEL_TITLE if show_in_sidebar else None,
+        sidebar_icon=PANEL_ICON if show_in_sidebar else None,
         frontend_url_path=PANEL_URL_PATH,
         config={
             "_panel_custom": {
