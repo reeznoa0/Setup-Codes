@@ -7,7 +7,8 @@
         "data": {
           "scan_matter": "Scan Matter devices",
           "scan_homekit": "Scan HomeKit devices",
-          "scan_zwave": "Scan Z-Wave devices"
+          "scan_zwave": "Scan Z-Wave devices",
+          "show_in_sidebar": "Show in sidebar"
         }
       }
     },
@@ -24,7 +25,8 @@
         "data": {
           "scan_matter": "Scan Matter devices",
           "scan_homekit": "Scan HomeKit devices",
-          "scan_zwave": "Scan Z-Wave devices"
+          "scan_zwave": "Scan Z-Wave devices",
+          "show_in_sidebar": "Show in sidebar"
         }
       }
     }
