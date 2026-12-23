@@ -341,6 +341,7 @@
           device.area_name || "",
           device.setup_code || "",
           device.notes || "",
+          device.disabled ? "1" : "0",
         ].join("\t")
       )
       .join("\n");
@@ -1010,6 +1011,7 @@
       notes: dash(record.notes),
       in_home_assistant: recordInHomeAssistant(hass, record),
       has_code: Boolean(record.setup_code),
+      disabled: Boolean(record.disabled),
       label_entries: labelEntries(hass, record, labelById),
     };
   }
@@ -1067,6 +1069,7 @@
         protocol: {},
         status: {},
         code: {},
+        visibility: {},
       };
       this._search = "";
       this._started = false;
@@ -1128,6 +1131,9 @@
       }
       if (this._protocolFilter) {
         this._protocolFilter.narrow = this._narrow;
+      }
+      if (this._visibilityFilter) {
+        this._visibilityFilter.narrow = this._narrow;
       }
     }
 
@@ -1310,6 +1316,22 @@
         this._onFilterExpanded(ev, codeFilter)
       );
 
+      const visibilityFilter = document.createElement("ha-filter-states");
+      visibilityFilter.slot = "filter-pane";
+      visibilityFilter.label = "Visibility";
+      visibilityFilter.narrow = this._narrow;
+      visibilityFilter.states = [
+        { value: "active", label: "Active" },
+        { value: "disabled", label: "Disabled" },
+      ];
+      visibilityFilter.addEventListener("data-table-filter-changed", (ev) => {
+        this._filters.visibility = ev.detail || {};
+        this._apply();
+      });
+      visibilityFilter.addEventListener("expanded-changed", (ev) =>
+        this._onFilterExpanded(ev, visibilityFilter)
+      );
+
       const backupButton = document.createElement("ha-icon-button");
       backupButton.slot = "toolbar-icon";
       backupButton.label = "Print backup";
@@ -1325,6 +1347,7 @@
         protocolFilter,
         statusFilter,
         codeFilter,
+        visibilityFilter,
         backupButton
       );
       this.append(table);
@@ -1339,12 +1362,14 @@
       this._protocolFilter = protocolFilter;
       this._statusFilter = statusFilter;
       this._codeFilter = codeFilter;
+      this._visibilityFilter = visibilityFilter;
       this._filterEls = [
         areaFilter,
         manufacturerFilter,
         protocolFilter,
         statusFilter,
         codeFilter,
+        visibilityFilter,
       ];
       this._syncChildHass();
       this._apply();
@@ -1436,6 +1461,7 @@
         protocol: {},
         status: {},
         code: {},
+        visibility: {},
       };
       if (this._areaFilter) {
         this._areaFilter.value = undefined;
@@ -1451,6 +1477,9 @@
       }
       if (this._codeFilter) {
         this._codeFilter.value = undefined;
+      }
+      if (this._visibilityFilter) {
+        this._visibilityFilter.value = undefined;
       }
       this._apply();
     }
@@ -1505,6 +1534,22 @@
           }
           return wanted.some(Boolean);
         });
+      }
+
+      const visibilityValue = this._filters.visibility?.value || [];
+      if (visibilityValue.length) {
+        rows = rows.filter((row) => {
+          const wanted = [];
+          if (visibilityValue.includes("active")) {
+            wanted.push(!row.disabled);
+          }
+          if (visibilityValue.includes("disabled")) {
+            wanted.push(row.disabled);
+          }
+          return wanted.some(Boolean);
+        });
+      } else {
+        rows = rows.filter((row) => !row.disabled);
       }
       return rows;
     }
@@ -2009,7 +2054,14 @@
       close.textContent = "Close";
       close.addEventListener("click", () => this._closeDialog());
 
-      actions.append(save, close);
+      const toggleDisabled = document.createElement("button");
+      toggleDisabled.type = "button";
+      toggleDisabled.textContent = record.disabled ? "Enable" : "Disable";
+      toggleDisabled.addEventListener("click", () =>
+        this._setDisabled(!record.disabled)
+      );
+
+      actions.append(save, toggleDisabled, close);
 
       if (!recordInHomeAssistant(this._hass, record)) {
         const remove = document.createElement("button");
@@ -2451,6 +2503,29 @@
           errorEl.textContent = message;
         }
         notify(this, message);
+      }
+    }
+
+    async _setDisabled(disabled) {
+      const record = this._editing;
+      if (!record || !this._hass?.callWS) {
+        return;
+      }
+      try {
+        const updated = await this._hass.callWS({
+          type: "setup_codes/set_disabled",
+          record_id: record.id,
+          disabled: Boolean(disabled),
+        });
+        this._devices = this._devices.map((item) =>
+          item.id === updated.id ? updated : item
+        );
+        this._storeFp = storeFingerprint(this._devices);
+        this._apply();
+        this._closeDialog();
+        notify(this, updated.disabled ? "Device disabled" : "Device enabled");
+      } catch (err) {
+        notify(this, err?.message || "Failed to update device");
       }
     }
 
