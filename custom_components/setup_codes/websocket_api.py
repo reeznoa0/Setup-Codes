@@ -31,7 +31,9 @@ def _area_label(hass: HomeAssistant, area_id: str | None) -> str | None:
     return area.name
 
 
-def serialize_record(hass: HomeAssistant, record: dict[str, Any]) -> dict[str, Any]:
+def serialize_record(
+    hass: HomeAssistant, record: dict[str, Any], *, disabled: bool = False
+) -> dict[str, Any]:
     """Public record for the panel."""
     protocol = record.get("protocol") or ""
     status = record_status(hass, record)
@@ -51,6 +53,7 @@ def serialize_record(hass: HomeAssistant, record: dict[str, Any]) -> dict[str, A
         "area_name": _area_label(hass, record.get("area_id")),
         "setup_code": record.get("setup_code"),
         "notes": record.get("notes"),
+        "disabled": disabled,
         "created_at": record.get("created_at"),
         "updated_at": record.get("updated_at"),
     }
@@ -61,6 +64,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_list)
     websocket_api.async_register_command(hass, ws_sync)
     websocket_api.async_register_command(hass, ws_set_code)
+    websocket_api.async_register_command(hass, ws_set_disabled)
     websocket_api.async_register_command(hass, ws_delete)
 
 
@@ -75,7 +79,10 @@ async def ws_list(
     manager = _manager(hass)
     connection.send_result(
         msg["id"],
-        [serialize_record(hass, record) for record in manager.store.devices],
+        [
+            serialize_record(hass, record, disabled=manager.is_disabled(record))
+            for record in manager.list_records()
+        ],
     )
 
 
@@ -89,7 +96,13 @@ async def ws_sync(
 ) -> None:
     manager = _manager(hass)
     devices = await manager.async_sync()
-    connection.send_result(msg["id"], [serialize_record(hass, record) for record in devices])
+    connection.send_result(
+        msg["id"],
+        [
+            serialize_record(hass, record, disabled=manager.is_disabled(record))
+            for record in devices
+        ],
+    )
 
 
 @websocket_api.websocket_command(
@@ -119,7 +132,37 @@ async def ws_set_code(
         raise HomeAssistantError("Unknown device") from err
     except SetupCodeError as err:
         raise HomeAssistantError(str(err)) from err
-    connection.send_result(msg["id"], serialize_record(hass, record))
+    connection.send_result(
+        msg["id"],
+        serialize_record(hass, record, disabled=manager.is_disabled(record)),
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/set_disabled",
+        vol.Required("record_id"): str,
+        vol.Required("disabled"): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_disabled(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    manager = _manager(hass)
+    try:
+        record = await manager.async_set_disabled(
+            msg["record_id"], bool(msg["disabled"])
+        )
+    except KeyError as err:
+        raise HomeAssistantError("Unknown device") from err
+    connection.send_result(
+        msg["id"],
+        serialize_record(hass, record, disabled=manager.is_disabled(record)),
+    )
 
 
 @websocket_api.websocket_command(
