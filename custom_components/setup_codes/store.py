@@ -10,7 +10,7 @@ from homeassistant.helpers.storage import Store
 from .const import STORAGE_KEY, STORAGE_VERSION
 from .protocols import native_id_from_identifiers
 
-DEFAULT_DATA: dict[str, Any] = {"devices": []}
+DEFAULT_DATA: dict[str, Any] = {"devices": [], "disabled_keys": []}
 
 
 class SetupCodesStore:
@@ -18,14 +18,22 @@ class SetupCodesStore:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        self._data: dict[str, Any] = {"devices": []}
+        self._data: dict[str, Any] = {"devices": [], "disabled_keys": []}
 
     async def async_load(self) -> None:
         loaded = await self._store.async_load()
         if isinstance(loaded, dict) and isinstance(loaded.get("devices"), list):
-            self._data = loaded
+            disabled = loaded.get("disabled_keys")
+            self._data = {
+                "devices": loaded["devices"],
+                "disabled_keys": [
+                    key for key in disabled if isinstance(key, str) and key
+                ]
+                if isinstance(disabled, list)
+                else [],
+            }
         else:
-            self._data = {"devices": []}
+            self._data = {"devices": [], "disabled_keys": []}
         if self._strip_legacy():
             await self._store.async_save(self._data)
 
@@ -78,3 +86,31 @@ class SetupCodesStore:
             record for record in self.devices if record.get("id") != record_id
         ]
         return len(self.devices) != before
+
+    def prune_without_setup_code(self) -> bool:
+        before = len(self.devices)
+        self._data["devices"] = [
+            record
+            for record in self.devices
+            if (record.get("setup_code") or "").strip()
+        ]
+        return len(self.devices) != before
+
+    @property
+    def disabled_keys(self) -> list[str]:
+        return self._data.setdefault("disabled_keys", [])
+
+    def is_disabled(self, key: str) -> bool:
+        return key in self.disabled_keys
+
+    def set_disabled(self, key: str, disabled: bool) -> bool:
+        keys = self.disabled_keys
+        if disabled:
+            if key in keys:
+                return False
+            keys.append(key)
+            return True
+        if key not in keys:
+            return False
+        self._data["disabled_keys"] = [item for item in keys if item != key]
+        return True
